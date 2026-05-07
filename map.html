@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  body { font-family: sans-serif; background: #222; color: white; display: flex; flex-direction: column; align-items: center; }
+  #grid { line-height: 0; margin-top: 20px; border: 2px solid #555; display: inline-block; }
+  
+  .cell {
+    width: 35px;
+    height: 35px;
+    border: 1px solid #444;
+    display: inline-block;
+    text-align: center;
+    line-height: 35px;
+    cursor: pointer;
+    user-select: none;
+    font-size: 11px;
+    font-weight: bold;
+  }
+  .cell:hover { border-color: #fff; z-index: 10; position: relative; }
+  
+  .controls { margin-top: 20px; }
+  button { padding: 10px 20px; cursor: pointer; font-weight: bold; }
+
+  /* Típusválasztó stílusa */
+  #tileSelector {
+    position: absolute;
+    display: none;
+    background: #333;
+    border: 2px solid #fff;
+    z-index: 1000;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+    padding: 10px;
+    box-shadow: 0 0 20px rgba(0,0,0,0.5);
+  }
+  .option {
+    width: 40px;
+    height: 40px;
+    border: 1px solid #fff;
+    cursor: pointer;
+    text-align: center;
+    line-height: 40px;
+    font-size: 12px;
+    position: relative;
+  }
+  .option:hover::after {
+    content: attr(data-name);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: black;
+	color: white;
+    padding: 2px 5px;
+    white-space: nowrap;
+    font-size: 10px;
+    z-index: 1001;
+  }
+
+  /* Színkódok */
+  .t0 { background: #333; color: #555; }
+  .t1 { background: red; }
+  .t2 { background: green; }
+  .t3 { background: blue; }
+  .t4 { background: purple; }
+  .t5 { background: orange; }
+  .t6 { background: yellow; color:black; border: 1px dashed black; }
+  .t7 { background: #444; border: 1px dashed #888; }
+  .t8 { background: #f00; border-radius: 50%; }
+  .t9 { background: gray; }
+  .t10 { background: black; }
+  .t11 { background: purple; border: 1px dashed yellow;}
+  .t12 { background: darkgray; }
+  .t13 { background: darkblue; }
+  .t14 { background: brown; }
+  .t15 { background: darkgreen; }
+  .t16 { background: lightblue; color: black; }
+  .t17 { background: #d8bfd8; color: black; }
+  .t18 { background: pink; color: black; }
+  .t19 { background: #ff00ff; }
+  .t20 { background: turquoise; color: black; }
+  .t21 { background: limegreen; color: black; }
+</style>
+</head>
+<body>
+
+<h3>Map Editor - Kattints egy mezőre a választáshoz</h3>
+
+<div id="grid"></div>
+
+<div id="tileSelector"></div>
+
+<div class="controls">
+  <button onclick="exportLevel()">Export JSON</button>
+  <button onclick="clearGrid()" style="background:#ffcccc">Pálya törlése</button>
+</div>
+
+<script>
+const width = 18;
+const height = 14;
+const brickNames = [
+  "None", "Red", "Green", "Blue", "Purple", "Orange", 
+  "Unbreakable", "Hidden", "Bomb", "Gray", "Black", 
+  "BeforeUnbreakable", "DarkGray", "DarkBlue", "Barna", 
+  "DarkGreen", "LightBlue", "LightPurple", "Pink", 
+  "PurplePink", "Turkiz", "Zold"
+];
+
+let gridData = [];
+let activeCell = { x: 0, y: 0 };
+
+// Választómenü generálása
+function initSelector() {
+  const selector = document.getElementById("tileSelector");
+  brickNames.forEach((name, i) => {
+    const opt = document.createElement("div");
+    opt.className = `option t${i}`;
+    opt.innerText = i;
+    opt.setAttribute("data-name", name);
+    opt.onclick = () => {
+      updateCell(activeCell.x, activeCell.y, i);
+      selector.style.display = "none";
+    };
+    selector.appendChild(opt);
+  });
+
+  // Ha mellékattintasz, tűnjön el a menü
+  window.addEventListener('click', (e) => {
+    if (!selector.contains(e.target) && !e.target.classList.contains('cell')) {
+      selector.style.display = "none";
+    }
+  });
+}
+
+function createGrid() {
+  const container = document.getElementById("grid");
+  for(let y = 0; y < height; y++) {
+    gridData[y] = [];
+    for(let x = 0; x < width; x++) {
+      gridData[y][x] = 0;
+      const cell = document.createElement("div");
+      cell.id = `c-${y}-${x}`;
+      cell.className = "cell t0";
+      cell.innerText = "0";
+      cell.onclick = (e) => {
+        activeCell = { x, y };
+        const selector = document.getElementById("tileSelector");
+        selector.style.left = e.pageX + "px";
+        selector.style.top = e.pageY + "px";
+        selector.style.display = "grid";
+      };
+      container.appendChild(cell);
+    }
+    container.appendChild(document.createElement("br"));
+  }
+}
+
+function updateCell(x, y, val) {
+  gridData[y][x] = val;
+  const cell = document.getElementById(`c-${y}-${x}`);
+  cell.innerText = val;
+  cell.className = `cell t${val}`;
+}
+
+function clearGrid() {
+  if(confirm("Biztosan törlöd a pályát?")) {
+    for(let y=0; y<height; y++) 
+      for(let x=0; x<width; x++) 
+        updateCell(x, y, 0);
+  }
+}
+
+function exportLevel() {
+  const json = JSON.stringify({ width, height, grid: gridData }, null, 2);
+  console.log(json);
+  alert(json);
+}
+
+initSelector();
+createGrid();
+</script>
+
+</body>
+</html>
