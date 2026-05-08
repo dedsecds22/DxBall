@@ -427,7 +427,7 @@ MonoBehaviour:
     weight: 2
   - type: 14
     prefab: {fileID: 7617387734168123565, guid: 1653f663786ff054c9c54557a32055b9, type: 3}
-    weight: 4.8
+    weight: 1.5
   - type: 15
     prefab: {fileID: 7617387734168123565, guid: 5c011259457ce1a45921a7a2c30f94bd, type: 3}
     weight: 1
@@ -435,6 +435,7 @@ MonoBehaviour:
     prefab: {fileID: 7617387734168123565, guid: e015eff691d82584094442fd44485cff, type: 3}
     weight: 1
   spawnChance: 0.2
+  minimumBrickY: -2.4
 --- !u!1 &872201219
 GameObject:
   m_ObjectHideFlags: 0
@@ -483,6 +484,7 @@ MonoBehaviour:
   offsetY: 2.86
   levels:
   - {fileID: 4900000, guid: f352d4977fcba394eab7562d36c5312c, type: 3}
+  - {fileID: 4900000, guid: 6913e75bd7b190c42a38861af5fae459, type: 3}
   - {fileID: 4900000, guid: 1cd2e2dfe286a864fa64a933bbc55718, type: 3}
 --- !u!1 &1301520922
 GameObject:
@@ -598,6 +600,7 @@ MonoBehaviour:
   paddle: {fileID: 1791331069}
   powerUpManager: {fileID: 835341884}
   lives: 3
+  interval: 10
 --- !u!1 &1415539919
 GameObject:
   m_ObjectHideFlags: 0
@@ -1040,6 +1043,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Ball
   speed: 8
   allowCatch: 0
+  penetrating: 0
+  horizontalYThreshold: 0.05
+  horizontalStuckDetectionTime: 3.02
+  horizontalNudgeAngleDeg: 8
+  horizontalNudgeAngleRandomRange: 4
 --- !u!50 &1640348700
 Rigidbody2D:
   serializedVersion: 5

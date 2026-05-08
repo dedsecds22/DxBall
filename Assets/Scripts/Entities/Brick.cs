@@ -13,6 +13,7 @@ public class Brick : MonoBehaviour
 
     public bool isBeforeUnbreakable = false;
 
+
     void Awake()
     {
         health = maxHealth;
@@ -32,9 +33,23 @@ public class Brick : MonoBehaviour
 
     public void Hit()
     {
-        if (isUnbreakable)
+        bool penetratingBallPresent = false;
+        foreach (var ball in FindObjectsByType<Ball>(FindObjectsSortMode.None))
+        {
+            if (ball.penetrating)
+            {
+                penetratingBallPresent = true;
+                break;
+            }
+        }
+        if (penetratingBallPresent) {
+            DestroyBrick();
             return;
-
+        }
+        if (isUnbreakable)
+        {
+            return;
+        }
         if (isHidden)
         {
             isHidden = false;

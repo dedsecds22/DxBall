@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
 #if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
 using UnityEngine.InputSystem;
 #endif
@@ -22,7 +23,22 @@ public class Ball : MonoBehaviour
     public bool allowCatch = false;
     Coroutine speedCoroutine;
     bool explosive = false;
-    bool penetrating = false;
+    public bool penetrating = false;
+
+    // track modified brick colliders when penetrating so we can restore their state
+    List<(Collider2D collider, bool originalIsTrigger)> modifiedBrickColliders = new List<(Collider2D, bool)>();
+
+    // horizontal-stuck detection (prevents perfectly horizontal motion)
+    [Tooltip("If absolute Y component of velocity < this value, consider 'horizontal'")]
+    public float horizontalYThreshold = 0.05f;
+    [Tooltip("Time in seconds the ball must remain nearly horizontal before applying a nudge")]
+    public float horizontalStuckDetectionTime = 0.8f;
+    [Tooltip("Base nudge angle in degrees applied to the velocity to free the ball")]
+    public float horizontalNudgeAngleDeg = 8f;
+    [Tooltip("Random +/- variation added to the base nudge angle")]
+    public float horizontalNudgeAngleRandomRange = 4f;
+
+    float horizontalStuckTimer = 0f;
 
     // for catch behavior
     Vector2? pendingLaunchDir = null;
@@ -109,6 +125,7 @@ public class Ball : MonoBehaviour
             paddle.transform.position;
 
         pendingLaunchDir = null;
+        ResetHorizontalTimer();
     }
 
     // attach at specific local offset (used for catch: keep ball where it hit the paddle)
@@ -128,6 +145,7 @@ public class Ball : MonoBehaviour
         transform.position = paddle.transform.position + offset;
 
         pendingLaunchDir = launchDir;
+        ResetHorizontalTimer();
     }
 
     // used by DoubleBall instantiation to give an initial push
@@ -163,6 +181,9 @@ public class Ball : MonoBehaviour
         if (!isAttached && rb.linearVelocity.sqrMagnitude > 0.01f)
             rb.linearVelocity =
                 rb.linearVelocity.normalized * speed;
+
+        // check for horizontal stuck condition every physics step
+        CheckHorizontalStuck(Time.fixedDeltaTime);
     }
 
     void OnCollisionEnter2D(Collision2D collision)
@@ -170,6 +191,8 @@ public class Ball : MonoBehaviour
         var paddleComp = collision.gameObject.GetComponent<Paddle>();
         if (paddleComp)
         {
+            ResetHorizontalTimer();
+
             if (allowCatch)
             {
                 // compute the bounce direction that WOULD have happened, store it and attach at hit offset
@@ -187,6 +210,8 @@ public class Ball : MonoBehaviour
 
         if (brick != null)
         {
+            ResetHorizontalTimer();
+
             if (explosive)
             {
                 // explode area and destroy this ball
@@ -195,18 +220,11 @@ public class Ball : MonoBehaviour
                 return;
             }
 
-            if (penetrating)
-            {
-                // penetrating: destroy brick but do not change trajectory
-                brick.Hit();
-                return;
-            }
-
             brick.Hit();
         }
     }
 
-    // Trigger handler for penetrating mode (ball collider isTrigger = true)
+    // Trigger handler for penetrating mode (some bricks' colliders become triggers)
     void OnTriggerEnter2D(Collider2D other)
     {
 
@@ -215,6 +233,8 @@ public class Ball : MonoBehaviour
         var wallComp = other.GetComponent<Wall>();
         if (paddleComp || wallComp)
         {
+            ResetHorizontalTimer();
+
             if (allowCatch)
             {
                 // compute expected direction and attach
@@ -244,6 +264,8 @@ public class Ball : MonoBehaviour
         Brick brick = other.GetComponent<Brick>();
         if (brick != null)
         {
+            ResetHorizontalTimer();
+
             if (explosive)
             {
                 PowerUpManager.Instance.ExplodeArea(brick.transform.position, 0.8f, true);
@@ -301,9 +323,25 @@ public class Ball : MonoBehaviour
 
     public void SetPenetrating(float duration)
     {
-        // set collider to trigger so physics won't produce bounce; use trigger handlers
+        // enable penetrating mode: mark bricks' colliders as triggers so ball won't bounce from bricks,
+        // but still use trigger handlers to detect and hit them. We store original collider states to restore later.
         penetrating = true;
-        if (col != null) col.isTrigger = true;
+
+        modifiedBrickColliders.Clear();
+        foreach (var b in FindObjectsByType<Brick>(FindObjectsSortMode.None))
+        {
+            var c = b.GetComponent<Collider2D>();
+            if (c != null)
+            {
+                // store original and set to trigger
+                modifiedBrickColliders.Add((c, c.isTrigger));
+                c.isTrigger = true;
+            }
+        }
+
+        //make the powerup chance to half for the duration of penetrating mode, since it's quite strong
+        PowerUpManager.Instance.spawnChance /= 2;
+
         StartCoroutine(ResetPenetratingAfter(duration));
     }
 
@@ -311,12 +349,85 @@ public class Ball : MonoBehaviour
     {
         yield return new WaitForSeconds(duration);
         penetrating = false;
-        if (col != null) col.isTrigger = false;
+
+        // restore previously modified brick colliders to their original isTrigger value
+        foreach (var entry in modifiedBrickColliders)
+        {
+            if (entry.collider != null)
+            {
+                entry.collider.isTrigger = entry.originalIsTrigger;
+            }
+        }
+        modifiedBrickColliders.Clear();
+        PowerUpManager.Instance.spawnChance *= 2;
     }
 
     System.Collections.IEnumerator ResetBoolAfter(System.Action action, float duration)
     {
         yield return new WaitForSeconds(duration);
         action();
+    }
+
+    // --- horizontal-stuck helpers ---
+    void ResetHorizontalTimer()
+    {
+        horizontalStuckTimer = 0f;
+    }
+
+    void CheckHorizontalStuck(float delta)
+    {
+        if (isAttached) { ResetHorizontalTimer(); return; }
+
+        Vector2 vel = rb != null ? rb.linearVelocity : Vector2.zero;
+        if (vel.sqrMagnitude < 0.0001f)
+        {
+            ResetHorizontalTimer();
+            return;
+        }
+
+        float absY = Mathf.Abs(vel.normalized.y);
+        if (absY < horizontalYThreshold)
+        {
+            horizontalStuckTimer += delta;
+            if (horizontalStuckTimer >= horizontalStuckDetectionTime)
+            {
+                ApplyHorizontalNudge();
+                ResetHorizontalTimer();
+            }
+        }
+        else
+        {
+            ResetHorizontalTimer();
+        }
+    }
+
+    void ApplyHorizontalNudge()
+    {
+        if (rb == null) return;
+
+        Vector2 dir = rb.linearVelocity.normalized;
+
+        // choose small random angle and random sign (up/down)
+        float angleDeg = horizontalNudgeAngleDeg + Random.Range(-horizontalNudgeAngleRandomRange, horizontalNudgeAngleRandomRange);
+        float sign = Random.value < 0.5f ? 1f : -1f;
+        float angleRad = sign * angleDeg * Mathf.Deg2Rad;
+
+        float cos = Mathf.Cos(angleRad);
+        float sin = Mathf.Sin(angleRad);
+
+        // rotate vector by angleRad
+        Vector2 rotated = new Vector2(
+            cos * dir.x - sin * dir.y,
+            sin * dir.x + cos * dir.y
+        ).normalized;
+
+        // ensure we have a sufficient vertical component; if still too small, force a small Y
+        if (Mathf.Abs(rotated.y) < 0.05f)
+        {
+            rotated.y = Mathf.Sign(rotated.y) != 0 ? Mathf.Sign(rotated.y) * 0.08f : 0.08f * (Random.value < 0.5f ? 1f : -1f);
+            rotated = rotated.normalized;
+        }
+
+        rb.linearVelocity = rotated * speed;
     }
 }

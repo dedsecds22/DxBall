@@ -12,9 +12,23 @@ public class GameManager : MonoBehaviour
 
     public int lives = 3;
 
+    float timer = 0f;
+    public float interval = 10f; // 10 seconds
     void Awake()
     {
         Instance = this;
+    }
+
+    private void Update()
+    {
+        //every 10 seconds, recount breakable bricks to ensure accuracy in case of dynamic level changes
+        //using deltaTime
+        timer += Time.deltaTime;
+        if (timer>=interval)
+        {
+            timer -= interval;
+            RecountBreakableBricks();
+        }
     }
 
     // Count only breakable bricks
@@ -59,8 +73,13 @@ public class GameManager : MonoBehaviour
 
     public void Lose()
     {
-        Debug.Log("LOSE");
-
+        lives--;
+        Debug.Log("Lives: " + lives);
+        if (lives <= 0)
+        {
+            // restart or game over handling
+            Debug.Log("GAME OVER");
+        }
         // Safe handling if inspector reference is missing
         if (ball != null)
         {

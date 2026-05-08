@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections.Generic;
+using System.Linq;
 
 public class PowerUpManager : MonoBehaviour
 {
@@ -19,6 +20,8 @@ public class PowerUpManager : MonoBehaviour
 
     List<Entry> entryList;
     float totalWeight = 0f;
+
+    public float minimumBrickY = -4f; // example threshold for "below the play area"
 
     void Awake()
     {
@@ -176,9 +179,21 @@ public class PowerUpManager : MonoBehaviour
 
     void BringDownAllBricks(int steps)
     {
-        // This is a project-specific behaviour. Simple approach:
-        // Move each brick downward by 'steps' grid-units (requires grid system knowledge).
-        // Provide a hook here for you to implement actual displacement that fits your level layout.
+        //get bricks in order from bottom to top (so we move the lowest ones first and avoid collisions)
+        List<Brick> bricks = FindObjectsByType<Brick>(FindObjectsSortMode.InstanceID).ToList();
+        bricks = bricks.OrderBy(b => b.transform.position.y).ToList();
+        foreach (var b in bricks)
+        {
+            // Example: if your grid unit is 0.4f, and you want to move down by 'steps' units:
+            //go from down to up and check to not put under the minimum y of the level
+            //and check if we don't have a brick already in the way, not optional
+            if (Physics2D.OverlapBox(b.transform.position + Vector3.down * steps * 0.4f, new Vector2(0.9f, 0.9f), 0f) == null)
+                if (b.transform.position.y - steps * 0.4f > minimumBrickY)
+                {
+
+                    b.transform.position += Vector3.down * steps * 0.4f;
+                }
+        }
         Debug.Log("BringDownAllBricks: implement displacement to match your level grid.");
     }
 
