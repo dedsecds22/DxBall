@@ -1,3 +1,4 @@
+using NUnit.Framework;
 using UnityEngine;
 
 public class GameManager : MonoBehaviour
@@ -46,8 +47,9 @@ public class GameManager : MonoBehaviour
             breakableBricksRemaining = Mathf.Max(0, breakableBricksRemaining - 1);
 
             if (breakableBricksRemaining == 0) 
-            { 
-                ball.AttachToPaddle();
+            {
+                
+
                 Win();
             }
         }
@@ -62,12 +64,31 @@ public class GameManager : MonoBehaviour
                 breakableBricksRemaining++;
         }
         Debug.Log("Recounted breakable bricks: " + breakableBricksRemaining);
+        if (breakableBricksRemaining == 0)
+        {
+            Win();
+        }
     }
 
-    void Win()
+    public void Win()
     {
         Debug.Log("WIN");
+        // choose one ball to keep BEFORE destroying others
+        var balls = FindObjectsByType<Ball>(FindObjectsSortMode.None);
+        if (balls.Length > 0)
+        {
+            Ball keep = balls[balls.Length - 1]; // keep last found - deterministic
+            for (int i = 0; i < balls.Length; i++)
+            {
+                if (balls[i] != keep)
+                    Destroy(balls[i].gameObject);
+            }
 
+            // make sure reference points to the kept ball and attach it
+            ball = keep;
+            if (ball != null)
+                ball.AttachToPaddle();
+        }
         Invoke(nameof(LoadNextLevel), 1.5f);
     }
 
@@ -87,10 +108,10 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        Ball found = FindObjectsByType<Ball>(FindObjectsSortMode.None)[0];
-        if (found != null)
+        var foundBalls = FindObjectsByType<Ball>(FindObjectsSortMode.None);
+        if (foundBalls != null && foundBalls.Length > 0)
         {
-            ball = found;
+            ball = foundBalls[0];
             ball.AttachToPaddle();
             return;
         }

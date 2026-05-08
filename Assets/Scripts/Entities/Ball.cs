@@ -214,9 +214,9 @@ public class Ball : MonoBehaviour
 
             if (explosive)
             {
-                // explode area and destroy this ball
+                
                 PowerUpManager.Instance.ExplodeArea(brick.transform.position, 0.8f, true);
-                //Destroy(gameObject);
+                GameManager.Instance.RecountBreakableBricks();
                 return;
             }
 

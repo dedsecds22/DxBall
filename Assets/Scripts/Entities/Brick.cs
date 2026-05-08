@@ -120,6 +120,8 @@ public class Brick : MonoBehaviour
     {
         // This is a simple marker change; actual effect handled in PowerUpManager logic
         type = BrickType.Bomb;
+        isUnbreakable = false;
+        isBeforeUnbreakable = false;
         var sprite = BrickRegistry.Instance.GetPrefab(type)?.GetComponent<SpriteRenderer>()?.sprite;
         if (sprite != null) GetComponent<SpriteRenderer>().sprite = sprite;
     }
@@ -133,6 +135,7 @@ public class Brick : MonoBehaviour
             isHidden = false;
             var sr = GetComponent<SpriteRenderer>();
             if (sr != null) sr.enabled = true;
+            return;
         }
 
         isUnbreakable = false;

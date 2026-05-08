@@ -97,7 +97,7 @@ public class LevelLoader : MonoBehaviour
         // Clear previously generated bricks
         for (int i = transform.childCount - 1; i >= 0; i--)
         {
-            DestroyImmediate(transform.GetChild(i).gameObject);
+            Destroy(transform.GetChild(i).gameObject);
         }
 
         for (int i = 0; i < level.grid.Length; i++)

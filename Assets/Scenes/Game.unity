@@ -436,6 +436,7 @@ MonoBehaviour:
     weight: 1
   spawnChance: 0.2
   minimumBrickY: -2.4
+  maxActivePickups: 3
 --- !u!1 &872201219
 GameObject:
   m_ObjectHideFlags: 0
@@ -486,6 +487,7 @@ MonoBehaviour:
   - {fileID: 4900000, guid: f352d4977fcba394eab7562d36c5312c, type: 3}
   - {fileID: 4900000, guid: 6913e75bd7b190c42a38861af5fae459, type: 3}
   - {fileID: 4900000, guid: 1cd2e2dfe286a864fa64a933bbc55718, type: 3}
+  - {fileID: 4900000, guid: bc0f950857b617640bea762c5b293e9a, type: 3}
 --- !u!1 &1301520922
 GameObject:
   m_ObjectHideFlags: 0
@@ -1045,7 +1047,7 @@ MonoBehaviour:
   allowCatch: 0
   penetrating: 0
   horizontalYThreshold: 0.05
-  horizontalStuckDetectionTime: 3.02
+  horizontalStuckDetectionTime: 2.47
   horizontalNudgeAngleDeg: 8
   horizontalNudgeAngleRandomRange: 4
 --- !u!50 &1640348700

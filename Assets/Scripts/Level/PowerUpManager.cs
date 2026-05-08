@@ -23,6 +23,10 @@ public class PowerUpManager : MonoBehaviour
 
     public float minimumBrickY = -4f; // example threshold for "below the play area"
 
+    // limit simultaneous falling pickup power-ups
+    public int maxActivePickups = 3;
+    List<GameObject> activePickups = new List<GameObject>();
+
     void Awake()
     {
         Instance = this;
@@ -35,6 +39,9 @@ public class PowerUpManager : MonoBehaviour
     public void TrySpawnPowerUp(Vector2 position)
     {
         if (entryList.Count == 0) return;
+
+        // do not spawn if too many active pickups already
+        if (activePickups.Count >= maxActivePickups) return;
 
         if (Random.value > spawnChance) return;
 
@@ -54,7 +61,24 @@ public class PowerUpManager : MonoBehaviour
     void InstantiatePowerUp(Entry e, Vector2 position)
     {
         if (e.prefab == null) return;
+        if (activePickups.Count >= maxActivePickups) return; // double-check
         GameObject obj = Instantiate(e.prefab, position, Quaternion.identity);
+        // register active pickup so we never exceed the cap
+        RegisterPickup(obj);
+    }
+
+    public void RegisterPickup(GameObject pickup)
+    {
+        if (pickup == null) return;
+        activePickups.Add(pickup);
+        // remove any null entries just in case
+        activePickups.RemoveAll(x => x == null);
+    }
+
+    public void UnregisterPickup(GameObject pickup)
+    {
+        if (pickup == null) return;
+        activePickups.Remove(pickup);
     }
 
     // Activation dispatcher
@@ -85,12 +109,10 @@ public class PowerUpManager : MonoBehaviour
                 foreach (var b in FindObjectsByType<Ball>(FindObjectsSortMode.None))
                 {
                     GameObject clone = Instantiate(b.gameObject, b.transform.position, Quaternion.identity);
-                    // ensure clone doesn't carry old parent or unwanted state
                     clone.transform.SetParent(null);
                     var newBall = clone.GetComponent<Ball>();
                     if (newBall != null)
                     {
-                        // give a small random velocity
                         newBall.LaunchFromPowerUp();
                     }
                 }
@@ -100,31 +122,27 @@ public class PowerUpManager : MonoBehaviour
                 ExplodeArea( GameManager.Instance.paddle.transform.position, 3f, includeUnbreakable:false );
                 break;
             case PowerUpType.BombBall:
-                // make every ball an explosive ball (for next N seconds)
                 foreach (var b in FindObjectsByType<Ball>(FindObjectsSortMode.None)) b.SetExplosive(5f);
                 break;
             case PowerUpType.PenetratingBall:
                 foreach (var b in FindObjectsByType<Ball>(FindObjectsSortMode.None)) b.SetPenetrating(10f);
                 break;
             case PowerUpType.NextLevel:
-                LevelLoader.Instance.LoadNextLevel();
+                GameManager.Instance.Win();
                 break;
             case PowerUpType.ExtraLife:
                 GameManager.Instance.AddLife(1);
                 break;
             case PowerUpType.InstantLoss:
-                // subtract a life (safe API in GameManager)
                 GameManager.Instance.AddLife(-1);
                 break;
             case PowerUpType.NormalizeLevel:
-                // NOTE: expensive operation — normalize all bricks to single-hit breakable
                 NormalizeLevel();
                 break;
             case PowerUpType.Gun:
                 GameManager.Instance.paddle.EnableGuns(12f);
                 break;
             case PowerUpType.BringDown:
-                // export hook for user-specific logic
                 BringDownAllBricks(1);
                 break;
             case PowerUpType.BombifyNeighbors:
@@ -159,17 +177,15 @@ public class PowerUpManager : MonoBehaviour
         foreach (var b in FindObjectsByType<Brick>(FindObjectsSortMode.None))
         {
             // convert unbreakable -> barna breakable
-            if (b.isUnbreakable)
+            if (b.isUnbreakable || b.isBeforeUnbreakable)
             {
                 b.ConvertUnbreakableToBrown();
             }
-            else
+
+            // reveal hidden, and convert multi-life greys into single-hit black
+            if (b.isHidden || b.maxHealth > 1 || b.type == BrickType.Gray || b.type == BrickType.DarkGray)
             {
-                // make multi-life greys into single-hit black
-                if (b.maxHealth > 1 || b.type == BrickType.Gray || b.type == BrickType.DarkGray)
-                {
-                    b.NormalizeToSingleHit();
-                }
+                b.NormalizeToSingleHit();
             }
         }
 
@@ -179,22 +195,24 @@ public class PowerUpManager : MonoBehaviour
 
     void BringDownAllBricks(int steps)
     {
-        //get bricks in order from bottom to top (so we move the lowest ones first and avoid collisions)
-        List<Brick> bricks = FindObjectsByType<Brick>(FindObjectsSortMode.InstanceID).ToList();
-        bricks = bricks.OrderBy(b => b.transform.position.y).ToList();
+        // Use your LevelLoader spacing: vertical step approx 0.4f
+        float verticalStep = 0.4f;
+        var bricks = FindObjectsByType<Brick>(FindObjectsSortMode.InstanceID).OrderBy(b => b.transform.position.y).ToList();
+
         foreach (var b in bricks)
         {
-            // Example: if your grid unit is 0.4f, and you want to move down by 'steps' units:
-            //go from down to up and check to not put under the minimum y of the level
-            //and check if we don't have a brick already in the way, not optional
-            if (Physics2D.OverlapBox(b.transform.position + Vector3.down * steps * 0.4f, new Vector2(0.9f, 0.9f), 0f) == null)
-                if (b.transform.position.y - steps * 0.4f > minimumBrickY)
-                {
+            Vector2 target = (Vector2)b.transform.position + Vector2.down * steps * verticalStep;
 
-                    b.transform.position += Vector3.down * steps * 0.4f;
-                }
+            // don't move below minimumY
+            if (target.y < minimumBrickY) continue;
+
+            // if something already occupies the target position, skip moving this brick
+            if (Physics2D.OverlapCircle(target, 0.3f) != null) continue;
+
+            b.transform.position = target;
         }
-        Debug.Log("BringDownAllBricks: implement displacement to match your level grid.");
+
+        GameManager.Instance.RecountBreakableBricks();
     }
 
     void BombifyAllBombBricks()
@@ -212,7 +230,7 @@ public class PowerUpManager : MonoBehaviour
                         bricksToConvert.Add(brick);
                 }
             }
-                    
+
         }
         foreach (var b in bricksToConvert)
         {
@@ -226,5 +244,12 @@ public class PowerUpManager : MonoBehaviour
         {
             b.allowCatch = false;
         }
+
+        // destroy any active pickups when a level starts
+        foreach (var p in activePickups.ToArray())
+        {
+            if (p != null) Destroy(p);
+        }
+        activePickups.Clear();
     }
 }
