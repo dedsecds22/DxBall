@@ -11,7 +11,15 @@ public class Ball : MonoBehaviour
     Rigidbody2D rb;
     Collider2D col;
 
-    public float speed = 8f;
+    // base and dynamic speed
+    public float baseSpeed = 6f;
+    public float currentSpeed;
+    public float maxSpeed = 12f;
+    public float minSpeed = 1f;
+
+    // how much to speed up after each bounce
+    [Tooltip("Amount to increase speed after each bounce")]
+    public float speedIncrementPerBounce = 0.05f;
 
     bool isAttached = true;
 
@@ -47,6 +55,7 @@ public class Ball : MonoBehaviour
     {
         rb = GetComponent<Rigidbody2D>();
         col = GetComponent<Collider2D>();
+        currentSpeed = baseSpeed;
     }
 
     void Start()
@@ -121,11 +130,11 @@ public class Ball : MonoBehaviour
             paddle.transform.position + new Vector3(0f, 0.3f, 0f);
 
         offset =
-            transform.position -
-            paddle.transform.position;
+            transform.position - paddle.transform.position;
 
         pendingLaunchDir = null;
         ResetHorizontalTimer();
+        paddle.SetAttached(true);
     }
 
     // attach at specific local offset (used for catch: keep ball where it hit the paddle)
@@ -146,6 +155,7 @@ public class Ball : MonoBehaviour
 
         pendingLaunchDir = launchDir;
         ResetHorizontalTimer();
+        paddle.SetAttached(true);
     }
 
     // used by DoubleBall instantiation to give an initial push
@@ -153,7 +163,8 @@ public class Ball : MonoBehaviour
     {
         isAttached = false;
         Vector2 dir = new Vector2(Random.Range(-0.6f, 0.6f), 1f).normalized;
-        rb.linearVelocity = dir * speed;
+        rb.linearVelocity = dir * currentSpeed;
+        paddle.SetAttached(false);
     }
 
     void Launch()
@@ -164,23 +175,25 @@ public class Ball : MonoBehaviour
             new Vector2(Random.Range(-0.5f, 0.5f), 1f)
             .normalized;
 
-        rb.linearVelocity = dir * speed;
+        rb.linearVelocity = dir * currentSpeed;
 
         pendingLaunchDir = null;
+            paddle.SetAttached(false);
     }
 
     void LaunchWithDirection(Vector2 dir)
     {
         isAttached = false;
-        rb.linearVelocity = dir * speed;
+        rb.linearVelocity = dir * currentSpeed;
         pendingLaunchDir = null;
+        paddle.SetAttached(false);
     }
 
     void FixedUpdate()
     {
         if (!isAttached && rb.linearVelocity.sqrMagnitude > 0.01f)
             rb.linearVelocity =
-                rb.linearVelocity.normalized * speed;
+                rb.linearVelocity.normalized * currentSpeed;
 
         // check for horizontal stuck condition every physics step
         CheckHorizontalStuck(Time.fixedDeltaTime);
@@ -214,13 +227,15 @@ public class Ball : MonoBehaviour
 
             if (explosive)
             {
-                
                 PowerUpManager.Instance.ExplodeArea(brick.transform.position, 0.8f, true);
                 GameManager.Instance.RecountBreakableBricks();
                 return;
             }
 
             brick.Hit();
+
+            // after a brick collision bounce, slightly increase speed
+            IncreaseSpeedAfterBounce();
         }
     }
 
@@ -246,18 +261,20 @@ public class Ball : MonoBehaviour
             }
             if (wallComp)
             {
-                // simple bounce for walls (could be improved with actual reflection logic)
-                //rb.linearVelocity = new Vector2(rb.linearVelocity.x, -rb.linearVelocity.y);
-                //improve bounce logic to handle angled walls and preserve speed
+                // reflection for walls
                 Vector2 normal = other.transform.up; // assuming wall's up is its normal
                 Vector2 incoming = rb.linearVelocity.normalized;
                 Vector2 reflected = Vector2.Reflect(incoming, normal);
-                rb.linearVelocity = reflected * speed;
+                rb.linearVelocity = reflected * currentSpeed;
+
+                IncreaseSpeedAfterBounce();
                 return;
             }
             // still handle bounce from paddle even when trigger
             Vector2 bounceDir = ComputeBounceDirection(transform.position.x, other.transform, other);
-            rb.linearVelocity = bounceDir * speed;
+            rb.linearVelocity = bounceDir * currentSpeed;
+
+            IncreaseSpeedAfterBounce();
             return;
         }
 
@@ -269,7 +286,6 @@ public class Ball : MonoBehaviour
             if (explosive)
             {
                 PowerUpManager.Instance.ExplodeArea(brick.transform.position, 0.8f, true);
-                //Destroy(gameObject);
                 return;
             }
 
@@ -280,6 +296,9 @@ public class Ball : MonoBehaviour
             }
 
             brick.Hit();
+
+            // trigger-mode brick contact also considered a bounce for speed increase
+            IncreaseSpeedAfterBounce();
         }
     }
 
@@ -296,10 +315,22 @@ public class Ball : MonoBehaviour
     void BounceFromPaddle(Collision2D collision)
     {
         Vector2 dir = ComputeBounceDirection(transform.position.x, collision.transform, collision.collider);
-        rb.linearVelocity = dir * speed;
+        rb.linearVelocity = dir * currentSpeed;
+        IncreaseSpeedAfterBounce();
     }
 
-    // Simple public API for powerups:
+    void IncreaseSpeedAfterBounce()
+    {
+        currentSpeed = Mathf.Min(maxSpeed, currentSpeed + speedIncrementPerBounce);
+    }
+
+    // public API to immediately change speed (used by powerups)
+    public void AddSpeed(float delta)
+    {
+        currentSpeed = Mathf.Clamp(currentSpeed + delta, minSpeed, maxSpeed);
+    }
+
+    // Simple public API for legacy/time-limited powerups (kept for compatibility)
     public void ModifySpeed(float factor, float duration)
     {
         if (speedCoroutine != null) StopCoroutine(speedCoroutine);
@@ -308,10 +339,10 @@ public class Ball : MonoBehaviour
 
     IEnumerator DoModifySpeed(float factor, float duration)
     {
-        float original = speed;
-        speed = original * factor;
+        float original = currentSpeed;
+        currentSpeed = Mathf.Clamp(original * factor, minSpeed, maxSpeed);
         yield return new WaitForSeconds(duration);
-        speed = original;
+        currentSpeed = original;
         speedCoroutine = null;
     }
 
@@ -323,8 +354,6 @@ public class Ball : MonoBehaviour
 
     public void SetPenetrating(float duration)
     {
-        // enable penetrating mode: mark bricks' colliders as triggers so ball won't bounce from bricks,
-        // but still use trigger handlers to detect and hit them. We store original collider states to restore later.
         penetrating = true;
 
         modifiedBrickColliders.Clear();
@@ -333,14 +362,14 @@ public class Ball : MonoBehaviour
             var c = b.GetComponent<Collider2D>();
             if (c != null)
             {
-                // store original and set to trigger
                 modifiedBrickColliders.Add((c, c.isTrigger));
                 c.isTrigger = true;
             }
         }
 
-        //make the powerup chance to half for the duration of penetrating mode, since it's quite strong
-        PowerUpManager.Instance.spawnChance /= 2;
+        // temporarily reduce powerup spawn chance to balance
+        if (PowerUpManager.Instance != null)
+            PowerUpManager.Instance.spawnChance = Mathf.Max(0f, PowerUpManager.Instance.spawnChance / 2f);
 
         StartCoroutine(ResetPenetratingAfter(duration));
     }
@@ -350,7 +379,6 @@ public class Ball : MonoBehaviour
         yield return new WaitForSeconds(duration);
         penetrating = false;
 
-        // restore previously modified brick colliders to their original isTrigger value
         foreach (var entry in modifiedBrickColliders)
         {
             if (entry.collider != null)
@@ -359,7 +387,9 @@ public class Ball : MonoBehaviour
             }
         }
         modifiedBrickColliders.Clear();
-        PowerUpManager.Instance.spawnChance *= 2;
+
+        if (PowerUpManager.Instance != null)
+            PowerUpManager.Instance.spawnChance = Mathf.Min(1f, PowerUpManager.Instance.spawnChance * 2f);
     }
 
     System.Collections.IEnumerator ResetBoolAfter(System.Action action, float duration)
@@ -428,6 +458,6 @@ public class Ball : MonoBehaviour
             rotated = rotated.normalized;
         }
 
-        rb.linearVelocity = rotated * speed;
+        rb.linearVelocity = rotated * currentSpeed;
     }
 }

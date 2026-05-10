@@ -96,10 +96,10 @@ public class PowerUpManager : MonoBehaviour
                 GameManager.Instance.paddle.ChangeSize(0.35f, 12f);
                 break;
             case PowerUpType.SlowBall:
-                foreach (var b in FindObjectsByType<Ball>(FindObjectsSortMode.None)) b.ModifySpeed(0.6f, 10f);
+                foreach (var b in FindObjectsByType<Ball>(FindObjectsSortMode.None)) b.AddSpeed(-1f);
                 break;
             case PowerUpType.SpeedBall:
-                foreach (var b in FindObjectsByType<Ball>(FindObjectsSortMode.None)) b.ModifySpeed(1.5f, 10f);
+                foreach (var b in FindObjectsByType<Ball>(FindObjectsSortMode.None)) b.AddSpeed(1f);
                 break;
             case PowerUpType.Catch:
                 foreach (var b in FindObjectsByType<Ball>(FindObjectsSortMode.None)) b.allowCatch = true;
@@ -243,6 +243,7 @@ public class PowerUpManager : MonoBehaviour
         foreach (var b in FindObjectsByType<Ball>(FindObjectsSortMode.None))
         {
             b.allowCatch = false;
+            b.currentSpeed = b.baseSpeed;
         }
 
         // destroy any active pickups when a level starts

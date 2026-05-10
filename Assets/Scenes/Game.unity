@@ -1043,7 +1043,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b8c7c7b9a09aa014488899358ba33290, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Ball
-  speed: 8
+  baseSpeed: 6
+  currentSpeed: 0
+  maxSpeed: 12
+  minSpeed: 4
+  speedIncrementPerBounce: 0.04
   allowCatch: 0
   penetrating: 0
   horizontalYThreshold: 0.05
@@ -1321,6 +1325,7 @@ GameObject:
   - component: {fileID: 1791331070}
   - component: {fileID: 1791331069}
   - component: {fileID: 1791331071}
+  - component: {fileID: 1791331072}
   m_Layer: 0
   m_Name: Paddle
   m_TagString: Untagged
@@ -1357,6 +1362,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Paddle
   minX: -7.15
   maxX: 7.15
+  animator: {fileID: 1791331072}
+  gunFireCooldown: 0.4
+  bulletPrefab: {fileID: 5072578341312233349, guid: e142094b7cf180f4d8fe51d6724fff52, type: 3}
+  bulletOffsetX: 1.11
+  bulletSpawnY: 0.3
 --- !u!212 &1791331070
 SpriteRenderer:
   serializedVersion: 2
@@ -1462,6 +1472,28 @@ BoxCollider2D:
   m_AutoTiling: 0
   m_Size: {x: 2.9586666, y: 0.5779758}
   m_EdgeRadius: 0
+--- !u!95 &1791331072
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1791331067}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 035017b15f0018045ac5dc4cef90d124, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &2071576234
 GameObject:
   m_ObjectHideFlags: 0

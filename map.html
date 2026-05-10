@@ -3,157 +3,148 @@
 <head>
 <meta charset="UTF-8">
 <style>
-  body { font-family: sans-serif; background: #222; color: white; display: flex; flex-direction: column; align-items: center; }
-  #grid { line-height: 0; margin-top: 20px; border: 2px solid #555; display: inline-block; }
+  body { 
+    font-family: sans-serif; background: #222; color: white; 
+    display: flex; flex-direction: row; justify-content: center; align-items: flex-start; padding: 20px; gap: 20px;
+  }
+  
+  .editor-container { display: flex; flex-direction: column; align-items: center; }
+  
+  #grid { line-height: 0; border: 2px solid #555; background: #111; user-select: none; }
   
   .cell {
-    width: 35px;
-    height: 35px;
-    border: 1px solid #444;
-    display: inline-block;
-    text-align: center;
-    line-height: 35px;
-    cursor: pointer;
-    user-select: none;
-    font-size: 11px;
-    font-weight: bold;
+    width: 30px; height: 30px; border: 1px solid #444;
+    display: inline-block; text-align: center; line-height: 30px;
+    cursor: crosshair; font-size: 10px; font-weight: bold; box-sizing: border-box;
   }
-  .cell:hover { border-color: #fff; z-index: 10; position: relative; }
+  .cell:hover { outline: 2px solid white; z-index: 5; position: relative; }
   
-  .controls { margin-top: 20px; }
-  button { padding: 10px 20px; cursor: pointer; font-weight: bold; }
+  #sidePanel {
+    background: #333; padding: 15px; border-radius: 8px; border: 1px solid #555;
+    min-width: 240px; display: flex; flex-direction: column; gap: 10px;
+  }
 
-  /* Típusválasztó stílusa */
-  #tileSelector {
-    position: absolute;
-    display: none;
-    background: #333;
-    border: 2px solid #fff;
-    z-index: 1000;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 5px;
-    padding: 10px;
-    box-shadow: 0 0 20px rgba(0,0,0,0.5);
+  .selector-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 10px;
   }
+
   .option {
-    width: 40px;
-    height: 40px;
-    border: 1px solid #fff;
-    cursor: pointer;
-    text-align: center;
-    line-height: 40px;
-    font-size: 12px;
-    position: relative;
+    width: 45px; height: 45px; border: 2px solid transparent;
+    cursor: pointer; text-align: center; line-height: 45px; font-size: 14px; font-weight: bold;
   }
-  .option:hover::after {
-    content: attr(data-name);
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    background: black;
-	color: white;
-    padding: 2px 5px;
-    white-space: nowrap;
-    font-size: 10px;
-    z-index: 1001;
-  }
+  .option.selected { border-color: white; box-shadow: 0 0 10px rgba(255,255,255,0.5); }
+
+  .brush-selector { margin: 10px 0; padding: 10px; background: #444; border-radius: 4px; }
+  .brush-selector input { width: 100%; cursor: pointer; }
+
+  .controls { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+  button { padding: 10px; cursor: pointer; font-weight: bold; border: none; border-radius: 4px; }
+  .btn-export { background: #4CAF50; color: white; }
+  .btn-random { background: #2196F3; color: white; }
+  .btn-clear { background: #f44336; color: white; }
 
   /* Színkódok */
   .t0 { background: #333; color: #555; }
-  .t1 { background: red; }
-  .t2 { background: green; }
-  .t3 { background: blue; }
-  .t4 { background: purple; }
-  .t5 { background: orange; }
-  .t6 { background: yellow; color:black; border: 1px dashed black; }
-  .t7 { background: #444; border: 1px dashed #888; }
-  .t8 { background: #f00; border-radius: 50%; }
-  .t9 { background: gray; }
-  .t10 { background: black; }
-  .t11 { background: purple; border: 1px dashed yellow;}
-  .t12 { background: darkgray; }
-  .t13 { background: darkblue; }
-  .t14 { background: brown; }
-  .t15 { background: darkgreen; }
-  .t16 { background: lightblue; color: black; }
-  .t17 { background: #d8bfd8; color: black; }
-  .t18 { background: pink; color: black; }
-  .t19 { background: #ff00ff; }
-  .t20 { background: turquoise; color: black; }
+  .t1 { background: red; } .t2 { background: green; } .t3 { background: blue; }
+  .t4 { background: purple; } .t5 { background: orange; } .t6 { background: yellow; color:black; }
+  .t7 { background: #444; border: 1px dashed #888; } .t8 { background: #f00; border-radius: 50%; }
+  .t9 { background: gray; } .t10 { background: black; } .t11 { background: purple; border: 1px dashed yellow;}
+  .t12 { background: darkgray; } .t13 { background: darkblue; } .t14 { background: brown; }
+  .t15 { background: darkgreen; } .t16 { background: lightblue; color: black; }
+  .t17 { background: #d8bfd8; color: black; } .t18 { background: pink; color: black; }
+  .t19 { background: #ff00ff; } .t20 { background: turquoise; color: black; }
   .t21 { background: limegreen; color: black; }
 </style>
 </head>
 <body>
 
-<h3>Map Editor - Kattints egy mezőre a választáshoz</h3>
+<div class="editor-container">
+  <h3>Map Editor</h3>
+  <div id="grid"></div>
+</div>
 
-<div id="grid"></div>
+<div id="sidePanel">
+  <h4>Ecsetméret: <span id="brushVal">1</span>x1</h4>
+  <div class="brush-selector">
+    <input type="range" min="1" max="4" value="1" id="brushRange" oninput="updateBrushSize(this.value)">
+  </div>
 
-<div id="tileSelector"></div>
-
-<div class="controls">
-  <button onclick="exportLevel()">Export JSON</button>
-  <button onclick="clearGrid()" style="background:#ffcccc">Pálya törlése</button>
+  <h4>Elem választó</h4>
+  <div id="tileSelector" class="selector-grid"></div>
+  <div id="selectedName" style="font-size: 12px; color: #aaa; text-align: center; margin-bottom:10px;">Kiválasztva: None</div>
+  
+  <div class="controls">
+    <button class="btn-random" onclick="randomizeGrid()">Random pálya</button>
+    <button class="btn-export" onclick="exportLevel()">Export JSON</button>
+    <button class="btn-clear" onclick="clearGrid()">Törlés</button>
+  </div>
 </div>
 
 <script>
 const width = 18;
 const height = 14;
 const brickNames = [
-  "None", "Red", "Green", "Blue", "Purple", "Orange", 
-  "Unbreakable", "Hidden", "Bomb", "Gray", "Black", 
-  "BeforeUnbreakable", "DarkGray", "DarkBlue", "Barna", 
-  "DarkGreen", "LightBlue", "LightPurple", "Pink", 
-  "PurplePink", "Turkiz", "Zold"
+  "None", "Red", "Green", "Blue", "Purple", "Orange", "Unbreakable", "Hidden", "Bomb", 
+  "Gray", "Black", "BeforeUnbreakable", "DarkGray", "DarkBlue", "Barna", "DarkGreen", 
+  "LightBlue", "LightPurple", "Pink", "PurplePink", "Turkiz", "Zold"
 ];
 
-let gridData = [];
-let activeCell = { x: 0, y: 0 };
+let gridData = Array(height).fill().map(() => Array(width).fill(0));
+let selectedTile = 0;
+let brushSize = 1;
+let isDrawing = false;
 
-// Választómenü generálása
-function initSelector() {
+function updateBrushSize(val) {
+  brushSize = parseInt(val);
+  document.getElementById("brushVal").innerText = val;
+}
+
+function initPanel() {
   const selector = document.getElementById("tileSelector");
   brickNames.forEach((name, i) => {
     const opt = document.createElement("div");
-    opt.className = `option t${i}`;
+    opt.className = `option t${i} ${i === 0 ? 'selected' : ''}`;
     opt.innerText = i;
-    opt.setAttribute("data-name", name);
     opt.onclick = () => {
-      updateCell(activeCell.x, activeCell.y, i);
-      selector.style.display = "none";
+      document.querySelectorAll('.option').forEach(el => el.classList.remove('selected'));
+      opt.classList.add('selected');
+      selectedTile = i;
+      document.getElementById("selectedName").innerText = "Kiválasztva: " + name;
     };
     selector.appendChild(opt);
-  });
-
-  // Ha mellékattintasz, tűnjön el a menü
-  window.addEventListener('click', (e) => {
-    if (!selector.contains(e.target) && !e.target.classList.contains('cell')) {
-      selector.style.display = "none";
-    }
   });
 }
 
 function createGrid() {
   const container = document.getElementById("grid");
+  container.onmousedown = () => { isDrawing = true; };
+  window.onmouseup = () => { isDrawing = false; };
+
   for(let y = 0; y < height; y++) {
-    gridData[y] = [];
     for(let x = 0; x < width; x++) {
-      gridData[y][x] = 0;
       const cell = document.createElement("div");
       cell.id = `c-${y}-${x}`;
       cell.className = "cell t0";
       cell.innerText = "0";
-      cell.onclick = (e) => {
-        activeCell = { x, y };
-        const selector = document.getElementById("tileSelector");
-        selector.style.left = e.pageX + "px";
-        selector.style.top = e.pageY + "px";
-        selector.style.display = "grid";
-      };
+      cell.onmousedown = (e) => { e.preventDefault(); paint(x, y); };
+      cell.onmouseenter = () => { if(isDrawing) paint(x, y); };
       container.appendChild(cell);
     }
     container.appendChild(document.createElement("br"));
+  }
+}
+
+function paint(centerX, centerY) {
+  let offset = Math.floor(brushSize / 2);
+  for(let i = 0; i < brushSize; i++) {
+    for(let j = 0; j < brushSize; j++) {
+      let ty = centerY + i;
+      let tx = centerX + j;
+      // Csak akkor festünk, ha rácson belül van
+      if(ty < height && tx < width) {
+        updateCell(tx, ty, selectedTile);
+      }
+    }
   }
 }
 
@@ -164,23 +155,43 @@ function updateCell(x, y, val) {
   cell.className = `cell t${val}`;
 }
 
+function randomizeGrid() {
+  for(let y=0; y<height; y++) 
+    for(let x=0; x<width; x++) 
+      updateCell(x, y, Math.floor(Math.random() * brickNames.length));
+}
+
 function clearGrid() {
-  if(confirm("Biztosan törlöd a pályát?")) {
+  if(confirm("Biztosan törlöd?")) {
     for(let y=0; y<height; y++) 
-      for(let x=0; x<width; x++) 
-        updateCell(x, y, 0);
+      for(let x=0; x<width; x++) updateCell(x, y, 0);
   }
 }
 
 function exportLevel() {
-  const json = JSON.stringify({ width, height, grid: gridData }, null, 2);
-  console.log(json);
-  alert(json);
+  // Matrix kilapítása vektorrá (flat array)
+  const flatGrid = gridData.flat();
+  
+  const exportObj = {
+    width: width,
+    height: height,
+    grid: flatGrid
+  };
+
+  const jsonString = JSON.stringify(exportObj, null, 2);
+  // Megjelenítés vágólapra másolható formában
+  const textArea = document.createElement("textarea");
+  textArea.value = jsonString;
+  document.body.appendChild(textArea);
+  textArea.select();
+  document.execCommand("copy");
+  document.body.removeChild(textArea);
+  
+  alert("JSON vágólapra másolva!\n\n" + jsonString);
 }
 
-initSelector();
+initPanel();
 createGrid();
 </script>
-
 </body>
 </html>
