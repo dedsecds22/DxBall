@@ -111,6 +111,7 @@ MonoBehaviour:
   isUnbreakable: 0
   isHidden: 0
   isBeforeUnbreakable: 0
+  animator: {fileID: -6649192200708173492}
 --- !u!61 &1204303338466656828
 BoxCollider2D:
   m_ObjectHideFlags: 0

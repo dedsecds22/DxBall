@@ -118,8 +118,14 @@ public class PowerUpManager : MonoBehaviour
                 }
                 break;
             case PowerUpType.Bomb:
-                // explode nearby bricks around paddle (example radius)
-                ExplodeArea( GameManager.Instance.paddle.transform.position, 3f, includeUnbreakable:false );
+                // explode all bomb type bricks on the level
+                foreach (var b in FindObjectsByType<Brick>(FindObjectsSortMode.None))
+                {
+                    if (b.type == BrickType.Bomb)
+                    {
+                        b.Explode(true);
+                    }
+                }
                 break;
             case PowerUpType.BombBall:
                 foreach (var b in FindObjectsByType<Ball>(FindObjectsSortMode.None)) b.SetExplosive(5f);
@@ -162,12 +168,8 @@ public class PowerUpManager : MonoBehaviour
             var brick = c.GetComponent<Brick>();
             if (brick != null)
             {
+                // the chain reaction for bombs is handled inside Brick.Explode
                 brick.Explode(includeUnbreakable);
-                if(brick.type == BrickType.Bomb)
-                {
-                    // chain reaction for bombs
-                    ExplodeArea(brick.transform.position, radius, includeUnbreakable);
-                }
             }
         }
     }

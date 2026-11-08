@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 4044656019159723641}
   - component: {fileID: 3672746724243427919}
   - component: {fileID: 1204303338466656828}
+  - component: {fileID: 1362453280957437976}
   m_Layer: 0
   m_Name: Brick_Black
   m_TagString: Untagged
@@ -105,7 +106,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bf161040d9b62614283b197a25318a1a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Brick
-  type: 0
+  type: 10
   maxHealth: 1
   isUnbreakable: 0
   isHidden: 0
@@ -156,3 +157,25 @@ BoxCollider2D:
   m_AutoTiling: 0
   m_Size: {x: 1.21, y: 0.64}
   m_EdgeRadius: 0
+--- !u!95 &1362453280957437976
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8727244461070404737}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 5ac39e137e22b5c479b35f76256796cf, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
