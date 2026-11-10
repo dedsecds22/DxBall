@@ -193,6 +193,13 @@ public class Brick : MonoBehaviour
         type = BrickType.Bomb;
         isUnbreakable = false;
         isBeforeUnbreakable = false;
+        if (isHidden)
+        {
+            isHidden = false;
+            GetComponent<SpriteRenderer>().enabled = true;
+            animator.enabled = true;
+        }
+        animator?.SetTrigger("bomb");
         var sprite = BrickRegistry.Instance.GetPrefab(type)?.GetComponent<SpriteRenderer>()?.sprite;
         if (sprite != null) GetComponent<SpriteRenderer>().sprite = sprite;
     }
