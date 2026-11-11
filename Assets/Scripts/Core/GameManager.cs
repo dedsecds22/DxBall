@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using System.Collections;
 
 public class GameManager : MonoBehaviour
 {
@@ -14,12 +15,17 @@ public class GameManager : MonoBehaviour
     public PowerUpManager powerUpManager;
 
     public int lives = 3;
+    public ScreenFader fader;
+    public float fadeDuration = 1f; // fade-in + fade-out = 2 seconds in total
 
+    bool isLosing = false;
     public int RemainingBreakable => countedBricks.Count;
-
+    public int maxLives = 5;
+    public HealthDisplay healthDisplay;
     void Awake()
     {
         Instance = this;
+        healthDisplay.UpdateHearts(lives);
     }
 
     // --- brick bookkeeping ---
@@ -108,16 +114,42 @@ public class GameManager : MonoBehaviour
         LevelLoader.Instance.LoadNextLevel();
         levelCompleting = false;
     }
-
     public void Lose()
     {
+        // several balls can fall during the fade, only the first one counts
+        if (isLosing) return;
+
+        StartCoroutine(LoseRoutine());
+    }
+
+    IEnumerator LoseRoutine()
+    {
+        isLosing = true;
+
         lives--;
+        healthDisplay.UpdateHearts(lives);
         Debug.Log("Lives: " + lives);
         if (lives <= 0)
         {
             Debug.Log("GAME OVER");
         }
 
+        // screen goes black
+        if (fader != null)
+            yield return fader.Fade(1f, fadeDuration);
+
+        // reset the ball while nothing is visible
+        AttachBallToPaddle();
+
+        // screen comes back
+        if (fader != null)
+            yield return fader.Fade(0f, fadeDuration);
+
+        isLosing = false;
+    }
+
+    void AttachBallToPaddle()
+    {
         if (ball != null)
         {
             ball.AttachToPaddle();
@@ -137,11 +169,18 @@ public class GameManager : MonoBehaviour
 
     public void AddLife(int delta)
     {
+        if(lives >= maxLives && delta > 0)
+        {
+            Debug.Log("Lives are already at maximum.");
+            return;
+        }
         lives += delta;
+        healthDisplay.UpdateHearts(lives);
         Debug.Log("Lives: " + lives);
         if (lives <= 0)
         {
             Debug.Log("GAME OVER");
         }
     }
+    
 }

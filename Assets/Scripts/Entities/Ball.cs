@@ -45,6 +45,8 @@ public class Ball : MonoBehaviour
     [Tooltip("Random +/- variation added to the base nudge angle")]
     public float horizontalNudgeAngleRandomRange = 4f;
 
+    [SerializeField] private ParticleSystem impactParticles;
+
     float horizontalStuckTimer = 0f;
 
     // for catch behavior
@@ -198,6 +200,29 @@ public class Ball : MonoBehaviour
         // check for horizontal stuck condition every physics step
         CheckHorizontalStuck(Time.fixedDeltaTime);
     }
+    void SpawnImpactParticles(Collision2D collision, Brick brick)
+    {
+        if (impactParticles == null) return;
+
+        ContactPoint2D contact = collision.GetContact(0);
+
+        // direction pointing away from the brick (opposite of the impact)
+        Vector2 away = contact.normal;
+        Vector2 brickToBall = (Vector2)transform.position - (Vector2)brick.transform.position;
+        if (Vector2.Dot(away, brickToBall) < 0f)
+            away = -away;
+
+        Vector3 position = new Vector3(contact.point.x, contact.point.y, 0f);
+
+        // the particle system's local +Z (cone shape emit direction) points along 'away'
+        Quaternion rotation = Quaternion.LookRotation(new Vector3(away.x, away.y, 0f), Vector3.forward);
+
+        ParticleSystem ps = Instantiate(impactParticles, position, rotation);
+        ps.Play();
+
+        var main = ps.main;
+        Destroy(ps.gameObject, main.duration + main.startLifetime.constantMax);
+    }
 
     void OnCollisionEnter2D(Collision2D collision)
     {
@@ -231,6 +256,9 @@ public class Ball : MonoBehaviour
                 GameManager.Instance.RecountBreakableBricks();
                 return;
             }
+
+            if (brick.isUnbreakable || brick.isHidden)
+                SpawnImpactParticles(collision, brick);
 
             brick.Hit();
 
