@@ -488,6 +488,7 @@ MonoBehaviour:
   - {fileID: 4900000, guid: 6913e75bd7b190c42a38861af5fae459, type: 3}
   - {fileID: 4900000, guid: 1cd2e2dfe286a864fa64a933bbc55718, type: 3}
   - {fileID: 4900000, guid: bc0f950857b617640bea762c5b293e9a, type: 3}
+  - {fileID: 4900000, guid: 225b9eb3bd7cc1a4b93ccda38b0fd3ed, type: 3}
 --- !u!1 &1301520922
 GameObject:
   m_ObjectHideFlags: 0
@@ -602,7 +603,6 @@ MonoBehaviour:
   paddle: {fileID: 1791331069}
   powerUpManager: {fileID: 835341884}
   lives: 3
-  interval: 10
 --- !u!1 &1415539919
 GameObject:
   m_ObjectHideFlags: 0
@@ -1360,6 +1360,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b4591a26de2ecf942b83b9c3de1f14e6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Paddle
+  leftWall: {fileID: 1524619653}
+  rightWall: {fileID: 1418244017}
   minX: -7.15
   maxX: 7.15
   animator: {fileID: 1791331072}

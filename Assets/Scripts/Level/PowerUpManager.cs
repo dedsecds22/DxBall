@@ -1,6 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
 using System.Linq;
+using System.Collections;
 
 public class PowerUpManager : MonoBehaviour
 {
@@ -35,6 +36,49 @@ public class PowerUpManager : MonoBehaviour
         foreach (var e in entryList) totalWeight += Mathf.Max(0f, e.weight);
     }
 
+    // --- penetrating ball (global state) ---
+    public bool PenetrationActive { get; private set; }
+    Coroutine penetrationRoutine;
+
+    // penetration halves the drop chance because it is a strong effect
+    public float CurrentSpawnChance => PenetrationActive ? spawnChance * 0.5f : spawnChance;
+
+    public void ActivatePenetration(float duration)
+    {
+        if (penetrationRoutine != null)
+            StopCoroutine(penetrationRoutine);
+
+        PenetrationActive = true;
+        SetAllBricksPenetrable(true);
+        penetrationRoutine = StartCoroutine(PenetrationTimer(duration));
+    }
+
+    IEnumerator PenetrationTimer(float duration)
+    {
+        yield return new WaitForSeconds(duration);
+        penetrationRoutine = null;
+        EndPenetration();
+    }
+
+    public void EndPenetration()
+    {
+        if (penetrationRoutine != null)
+        {
+            StopCoroutine(penetrationRoutine);
+            penetrationRoutine = null;
+        }
+
+        PenetrationActive = false;
+        SetAllBricksPenetrable(false);
+    }
+
+    void SetAllBricksPenetrable(bool on)
+    {
+        foreach (var b in FindObjectsByType<Brick>(FindObjectsSortMode.None))
+            b.SetPenetrable(on);
+    }
+
+
     // Called by Brick when it gets destroyed
     public void TrySpawnPowerUp(Vector2 position)
     {
@@ -43,7 +87,8 @@ public class PowerUpManager : MonoBehaviour
         // do not spawn if too many active pickups already
         if (activePickups.Count >= maxActivePickups) return;
 
-        if (Random.value > spawnChance) return;
+        // in TrySpawnPowerUp: use the effective chance
+        if (Random.value > CurrentSpawnChance) return;
 
         float r = Random.value * totalWeight;
         float acc = 0f;
@@ -131,7 +176,7 @@ public class PowerUpManager : MonoBehaviour
                 foreach (var b in FindObjectsByType<Ball>(FindObjectsSortMode.None)) b.SetExplosive(5f);
                 break;
             case PowerUpType.PenetratingBall:
-                foreach (var b in FindObjectsByType<Ball>(FindObjectsSortMode.None)) b.SetPenetrating(10f);
+                ActivatePenetration(10f);
                 break;
             case PowerUpType.NextLevel:
                 GameManager.Instance.Win();
@@ -253,6 +298,7 @@ public class PowerUpManager : MonoBehaviour
         {
             if (p != null) Destroy(p);
         }
+        EndPenetration();
         activePickups.Clear();
     }
 }

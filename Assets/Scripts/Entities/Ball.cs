@@ -31,10 +31,9 @@ public class Ball : MonoBehaviour
     public bool allowCatch = false;
     Coroutine speedCoroutine;
     bool explosive = false;
-    public bool penetrating = false;
+    // penetration is global and owned by PowerUpManager
+    public bool penetrating => PowerUpManager.Instance != null && PowerUpManager.Instance.PenetrationActive;
 
-    // track modified brick colliders when penetrating so we can restore their state
-    List<(Collider2D collider, bool originalIsTrigger)> modifiedBrickColliders = new List<(Collider2D, bool)>();
 
     // horizontal-stuck detection (prevents perfectly horizontal motion)
     [Tooltip("If absolute Y component of velocity < this value, consider 'horizontal'")]
@@ -51,6 +50,7 @@ public class Ball : MonoBehaviour
     // for catch behavior
     Vector2? pendingLaunchDir = null;
 
+    // penetration is global and owned by PowerUpManager
     void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -350,46 +350,6 @@ public class Ball : MonoBehaviour
     {
         explosive = true;
         StartCoroutine(ResetBoolAfter(() => explosive = false, duration));
-    }
-
-    public void SetPenetrating(float duration)
-    {
-        penetrating = true;
-
-        modifiedBrickColliders.Clear();
-        foreach (var b in FindObjectsByType<Brick>(FindObjectsSortMode.None))
-        {
-            var c = b.GetComponent<Collider2D>();
-            if (c != null)
-            {
-                modifiedBrickColliders.Add((c, c.isTrigger));
-                c.isTrigger = true;
-            }
-        }
-
-        // temporarily reduce powerup spawn chance to balance
-        if (PowerUpManager.Instance != null)
-            PowerUpManager.Instance.spawnChance = Mathf.Max(0f, PowerUpManager.Instance.spawnChance / 2f);
-
-        StartCoroutine(ResetPenetratingAfter(duration));
-    }
-
-    IEnumerator ResetPenetratingAfter(float duration)
-    {
-        yield return new WaitForSeconds(duration);
-        penetrating = false;
-
-        foreach (var entry in modifiedBrickColliders)
-        {
-            if (entry.collider != null)
-            {
-                entry.collider.isTrigger = entry.originalIsTrigger;
-            }
-        }
-        modifiedBrickColliders.Clear();
-
-        if (PowerUpManager.Instance != null)
-            PowerUpManager.Instance.spawnChance = Mathf.Min(1f, PowerUpManager.Instance.spawnChance * 2f);
     }
 
     System.Collections.IEnumerator ResetBoolAfter(System.Action action, float duration)

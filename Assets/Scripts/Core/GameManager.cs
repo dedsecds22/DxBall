@@ -1,11 +1,13 @@
-using NUnit.Framework;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance;
 
-    int breakableBricksRemaining = 0;
+    // bricks that must be destroyed to finish the level
+    readonly HashSet<Brick> countedBricks = new HashSet<Brick>();
+    bool levelCompleting = false;
 
     public Ball ball;
     public Paddle paddle;
@@ -13,83 +15,98 @@ public class GameManager : MonoBehaviour
 
     public int lives = 3;
 
-    float timer = 0f;
-    public float interval = 10f; // 10 seconds
+    public int RemainingBreakable => countedBricks.Count;
+
     void Awake()
     {
         Instance = this;
     }
 
-    private void Update()
-    {
-        //every 10 seconds, recount breakable bricks to ensure accuracy in case of dynamic level changes
-        //using deltaTime
-        timer += Time.deltaTime;
-        if (timer>=interval)
-        {
-            timer -= interval;
-            RecountBreakableBricks();
-        }
-    }
+    // --- brick bookkeeping ---
 
-    // Count only breakable bricks
+    // called by Brick.Start
     public void RegisterBrick(Brick brick)
     {
-        if (!brick.isUnbreakable && !brick.isBeforeUnbreakable)
-            breakableBricksRemaining++;
+        RefreshBrick(brick);
     }
 
-    public void BrickDestroyed(Brick brick)
+    // call whenever a brick's breakable state changes
+    public void RefreshBrick(Brick brick)
     {
-        if (!brick.isUnbreakable)
-        {
-            // protect against negative counts
-            breakableBricksRemaining = Mathf.Max(0, breakableBricksRemaining - 1);
+        if (brick == null) return;
 
-            if (breakableBricksRemaining == 0) 
-            {
-                
-
-                Win();
-            }
-        }
+        if (brick.CountsForWin)
+            countedBricks.Add(brick);
+        else
+            countedBricks.Remove(brick);
     }
 
+    // brick was removed by gameplay (hit, explosion, penetration)
+    public void BrickRemoved(Brick brick)
+    {
+        countedBricks.Remove(brick);
+        CheckWin();
+    }
+
+    // brick GameObject destroyed (level change, etc.) - no win check
+    public void BrickDisposed(Brick brick)
+    {
+        countedBricks.Remove(brick);
+    }
+
+    // rebuilds the set from the scene (kept for existing callers, never triggers Win)
     public void RecountBreakableBricks()
     {
-        breakableBricksRemaining = 0;
+        countedBricks.Clear();
         foreach (var b in FindObjectsByType<Brick>(FindObjectsSortMode.None))
         {
-            if (!b.isUnbreakable && !b.isBeforeUnbreakable)
-                breakableBricksRemaining++;
+            if (b.CountsForWin)
+                countedBricks.Add(b);
         }
-        Debug.Log("Recounted breakable bricks: " + breakableBricksRemaining);
-        if (breakableBricksRemaining == 0)
-        {
-            Win();
-        }
+        Debug.Log("Recounted breakable bricks: " + countedBricks.Count);
     }
+
+    void CheckWin()
+    {
+        if (levelCompleting) return;
+
+        if (countedBricks.Count == 0)
+            Win();
+    }
+
+    // --- level flow ---
 
     public void Win()
     {
+        if (levelCompleting) return; // prevents double level skip
+        levelCompleting = true;
+
         Debug.Log("WIN");
-        // choose one ball to keep BEFORE destroying others
+
+        // keep exactly one ball and attach it to the paddle
         var balls = FindObjectsByType<Ball>(FindObjectsSortMode.None);
         if (balls.Length > 0)
         {
-            Ball keep = balls[balls.Length - 1]; // keep last found - deterministic
+            Ball keep = balls[balls.Length - 1];
             for (int i = 0; i < balls.Length; i++)
             {
                 if (balls[i] != keep)
                     Destroy(balls[i].gameObject);
             }
 
-            // make sure reference points to the kept ball and attach it
             ball = keep;
-            if (ball != null)
-                ball.AttachToPaddle();
+            ball.AttachToPaddle();
         }
+
         Invoke(nameof(LoadNextLevel), 1.5f);
+    }
+
+    void LoadNextLevel()
+    {
+        powerUpManager.removeAllpowerupOnStart();
+        countedBricks.Clear();
+        LevelLoader.Instance.LoadNextLevel();
+        levelCompleting = false;
     }
 
     public void Lose()
@@ -98,10 +115,9 @@ public class GameManager : MonoBehaviour
         Debug.Log("Lives: " + lives);
         if (lives <= 0)
         {
-            // restart or game over handling
             Debug.Log("GAME OVER");
         }
-        // Safe handling if inspector reference is missing
+
         if (ball != null)
         {
             ball.AttachToPaddle();
@@ -125,15 +141,7 @@ public class GameManager : MonoBehaviour
         Debug.Log("Lives: " + lives);
         if (lives <= 0)
         {
-            // restart or game over handling
             Debug.Log("GAME OVER");
-            // TODO: implement Reset level or show Game Over screen
         }
-    }
-
-    void LoadNextLevel()
-    {
-        powerUpManager.removeAllpowerupOnStart();
-        LevelLoader.Instance.LoadNextLevel();
     }
 }

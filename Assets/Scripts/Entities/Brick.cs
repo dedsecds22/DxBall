@@ -17,23 +17,51 @@ public class Brick : MonoBehaviour
     const string ExplodeTrigger = "explode";
 
     Animator animator;
-    bool isExploding = false;
+    bool isRemoved = false; // already destroyed / exploding
+
+    // true while this brick must be destroyed to complete the level
+    public bool CountsForWin => !isRemoved && !isUnbreakable && !isBeforeUnbreakable;
+
+    Collider2D brickCollider;
+    bool originalIsTrigger;
 
     void Awake()
     {
         health = maxHealth;
         animator = GetComponent<Animator>();
+        brickCollider = GetComponent<Collider2D>();
+        if (brickCollider != null)
+            originalIsTrigger = brickCollider.isTrigger;
+
         if (isHidden)
         {
             GetComponent<SpriteRenderer>().enabled = false;
-            animator.enabled = false; // disable animator for hidden bricks to avoid unnecessary updates
+            if (animator != null) animator.enabled = false;
         }
     }
 
     void Start()
     {
         GameManager.Instance.RegisterBrick(this);
+
+        // bricks created while penetration is active must be passable too
+        if (PowerUpManager.Instance != null && PowerUpManager.Instance.PenetrationActive)
+            SetPenetrable(true);
     }
+
+    // called by PowerUpManager when penetration starts / ends
+    public void SetPenetrable(bool on)
+    {
+        if (isRemoved || brickCollider == null) return;
+        brickCollider.isTrigger = on || originalIsTrigger;
+    }
+
+    void OnDestroy()
+    {
+        if (GameManager.Instance != null)
+            GameManager.Instance.BrickDisposed(this);
+    }
+
     public void Initialize(BrickType brickType)
     {
         type = brickType;
@@ -41,19 +69,10 @@ public class Brick : MonoBehaviour
 
     public void Hit()
     {
-        if (isExploding)
+        if (isRemoved)
             return;
 
-        bool penetratingBallPresent = false;
-        foreach (var ball in FindObjectsByType<Ball>(FindObjectsSortMode.None))
-        {
-            if (ball.penetrating)
-            {
-                penetratingBallPresent = true;
-                break;
-            }
-        }
-        if (penetratingBallPresent)
+        if (PowerUpManager.Instance != null && PowerUpManager.Instance.PenetrationActive)
         {
             DestroyBrick();
             return;
@@ -66,7 +85,7 @@ public class Brick : MonoBehaviour
         {
             isHidden = false;
             GetComponent<SpriteRenderer>().enabled = true;
-            animator.enabled = true; // re-enable animator for revealed bricks
+            if (animator != null) animator.enabled = true;
             return;
         }
 
@@ -101,21 +120,30 @@ public class Brick : MonoBehaviour
         if (health <= 0)
         {
             if (type == BrickType.Bomb)
-            {
-                // bomb: animation + chain reaction are handled in Explode
-                Explode(true);
-            }
+                Explode(true); // animation + chain reaction
             else
-            {
                 DestroyBrick();
-                GameManager.Instance.BrickDestroyed(this);
-            }
         }
+    }
+
+    // marks the brick as gone exactly once and notifies the GameManager
+    void MarkRemoved()
+    {
+        isRemoved = true;
+
+        // OverlapCircle / collisions must not find it again
+        var col = GetComponent<Collider2D>();
+        if (col != null) col.enabled = false;
+
+        if (GameManager.Instance != null)
+            GameManager.Instance.BrickRemoved(this);
     }
 
     void DestroyBrick()
     {
-        // spawn powerup before actual gameobject destroy so manager can use position
+        if (isRemoved) return;
+
+        MarkRemoved();
         PowerUpManager.Instance?.TrySpawnPowerUp(transform.position);
         Destroy(gameObject);
     }
@@ -123,42 +151,36 @@ public class Brick : MonoBehaviour
     // Force-destroy (used by bombs / explosions)
     public void Explode(bool includeUnbreakable = false)
     {
-        if (isExploding) return;
+        if (isRemoved) return;
         if (!includeUnbreakable && isUnbreakable) return;
 
-        isExploding = true;
-
-        bool wasBreakable = !isUnbreakable;
         isUnbreakable = false;
+        MarkRemoved();
 
-        // make sure OverlapCircle can't find this brick again
-        var col = GetComponent<Collider2D>();
-        if (col != null) col.enabled = false;
-
-        // bomb chain reaction (neighbors); safe because of isExploding guard
+        // bomb chain reaction; safe because of the isRemoved guard
         if (type == BrickType.Bomb)
             PowerUpManager.Instance.ExplodeArea(transform.position, 0.67f, true);
 
         if (animator != null)
         {
-            StartCoroutine(PlayExplodeAndDestroy(wasBreakable));
+            StartCoroutine(PlayExplodeAndDestroy());
         }
         else
         {
-            DestroyBrick();
-            if (wasBreakable)
-                GameManager.Instance.BrickDestroyed(this);
+            PowerUpManager.Instance?.TrySpawnPowerUp(transform.position);
+            Destroy(gameObject);
         }
     }
 
-    IEnumerator PlayExplodeAndDestroy(bool wasBreakable)
+    IEnumerator PlayExplodeAndDestroy()
     {
-        // a hidden brick has a disabled renderer, make it visible for the animation
+        // hidden bricks have a disabled renderer/animator
         var sr = GetComponent<SpriteRenderer>();
         if (sr != null) sr.enabled = true;
+        animator.enabled = true;
 
         PowerUpManager.Instance?.TrySpawnPowerUp(transform.position);
-        
+
         animator.SetTrigger(ExplodeTrigger);
 
         float wait = 0.4f; // default
@@ -182,14 +204,13 @@ public class Brick : MonoBehaviour
         yield return new WaitForSeconds(wait);
 
         Destroy(gameObject);
-
-        if (wasBreakable)
-            GameManager.Instance.BrickDestroyed(this);
     }
 
     // Convert a brick to bomb-type neighbors (used by BombifyNeighbors)
     public void ConvertToBombNeighbor()
     {
+        if (isRemoved) return;
+
         type = BrickType.Bomb;
         isUnbreakable = false;
         isBeforeUnbreakable = false;
@@ -197,21 +218,27 @@ public class Brick : MonoBehaviour
         {
             isHidden = false;
             GetComponent<SpriteRenderer>().enabled = true;
-            animator.enabled = true;
+            if (animator != null) animator.enabled = true;
         }
         animator?.SetTrigger("bomb");
         var sprite = BrickRegistry.Instance.GetPrefab(type)?.GetComponent<SpriteRenderer>()?.sprite;
         if (sprite != null) GetComponent<SpriteRenderer>().sprite = sprite;
+
+        GameManager.Instance.RefreshBrick(this);
     }
 
     // Normalize this brick into a single-hit breakable brick (black)
     public void NormalizeToSingleHit()
     {
+        if (isRemoved) return;
+
         if (isHidden)
         {
             isHidden = false;
             var sr = GetComponent<SpriteRenderer>();
             if (sr != null) sr.enabled = true;
+            if (animator != null) animator.enabled = true;
+            GameManager.Instance.RefreshBrick(this);
             return;
         }
 
@@ -222,17 +249,20 @@ public class Brick : MonoBehaviour
         health = 1;
 
         if (type == BrickType.Gray || type == BrickType.DarkGray)
-        { 
+        {
             type = BrickType.Black;
             animator?.SetInteger("black", 1);
         }
         var sprite = BrickRegistry.Instance.GetPrefab(type)?.GetComponent<SpriteRenderer>()?.sprite;
         if (sprite != null) GetComponent<SpriteRenderer>().sprite = sprite;
+
+        GameManager.Instance.RefreshBrick(this);
     }
 
     // Convert unbreakable brick to brown breakable brick and update sprite
     public void ConvertUnbreakableToBrown()
     {
+        if (isRemoved) return;
         if (!isUnbreakable && !isBeforeUnbreakable) return;
 
         isUnbreakable = false;
@@ -245,5 +275,7 @@ public class Brick : MonoBehaviour
         animator?.SetInteger("barna", 1);
         var sprite = BrickRegistry.Instance.GetPrefab(type)?.GetComponent<SpriteRenderer>()?.sprite;
         if (sprite != null) GetComponent<SpriteRenderer>().sprite = sprite;
+
+        GameManager.Instance.RefreshBrick(this);
     }
 }

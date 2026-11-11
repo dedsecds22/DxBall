@@ -6,11 +6,15 @@ using UnityEngine.InputSystem;
 
 public class Paddle : MonoBehaviour
 {
-
     Camera cam;
 
-    public float minX = -7.5f;
-    public float maxX = 7.5f;
+    [Header("Playfield limits")]
+    [Tooltip("Optional. If empty, the left/right Wall objects are found automatically.")]
+    public Collider2D leftWall;
+    public Collider2D rightWall;
+    [Tooltip("Fallback inner edges of the playfield, only used if no walls are found")]
+    public float minX = -7.15f;
+    public float maxX = 7.15f;
 
     // Animator (drive animations based on state)
     public Animator animator;
@@ -18,23 +22,30 @@ public class Paddle : MonoBehaviour
 
     // Gun fields
     public float gunFireCooldown = 0.4f;
-    public GameObject bulletPrefab;    // assign bullet prefab in Inspector
-    public float bulletOffsetX = 0.6f; // horizontal offset from paddle center for bullets
-    public float bulletSpawnY = 0.3f;  // vertical offset for spawn position
+    public GameObject bulletPrefab;
+    public float bulletOffsetX = 0.6f;
+    public float bulletSpawnY = 0.3f;
 
     bool gunsActive = false;
     bool ballAttached = false;
     float lastFireTime = -999f;
 
+    Collider2D paddleCollider;
+    Vector3 baseScale;
+    Coroutine sizeRoutine;
+    Coroutine gunRoutine;
 
     void Awake()
     {
         cam = Camera.main;
-        // initialize animator parameter if present
+        paddleCollider = GetComponent<Collider2D>();
+        baseScale = transform.localScale;
         ApplyState();
     }
+
     void Start()
     {
+        ResolveWalls();
     }
 
     void Update()
@@ -43,15 +54,34 @@ public class Paddle : MonoBehaviour
         HandleShootingInput();
     }
 
+    // finds the leftmost and rightmost Wall if they are not assigned
+    void ResolveWalls()
+    {
+        if (leftWall != null && rightWall != null) return;
+
+        Collider2D left = null, right = null;
+        foreach (var w in FindObjectsByType<Wall>(FindObjectsSortMode.None))
+        {
+            var c = w.GetComponent<Collider2D>();
+            if (c == null) continue;
+
+            if (left == null || c.bounds.center.x < left.bounds.center.x) left = c;
+            if (right == null || c.bounds.center.x > right.bounds.center.x) right = c;
+        }
+
+        if (left == right) return; // not enough walls to decide
+
+        if (leftWall == null) leftWall = left;
+        if (rightWall == null) rightWall = right;
+    }
+
     void FollowMouse()
     {
         Vector3 mousePos;
 #if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
-        // New Input System
         var pos = Mouse.current?.position.ReadValue() ?? Vector2.zero;
         mousePos = new Vector3(pos.x, pos.y, 0f);
 #else
-        // Legacy Input Manager
         mousePos = Input.mousePosition;
 #endif
 
@@ -59,11 +89,19 @@ public class Paddle : MonoBehaviour
 
         Vector3 worldPos = cam.ScreenToWorldPoint(mousePos);
 
-        transform.position = new Vector3(
-            Mathf.Clamp(worldPos.x, minX, maxX),
-            transform.position.y,
-            transform.position.z
-        );
+        // inner edges of the walls, current half width of the paddle
+        float left = leftWall != null ? leftWall.bounds.max.x : minX;
+        float right = rightWall != null ? rightWall.bounds.min.x : maxX;
+        float half = paddleCollider != null
+            ? paddleCollider.bounds.extents.x
+            : transform.localScale.x * 0.5f;
+
+        float lo = left + half;
+        float hi = right - half;
+
+        float x = lo > hi ? (left + right) * 0.5f : Mathf.Clamp(worldPos.x, lo, hi);
+
+        transform.position = new Vector3(x, transform.position.y, transform.position.z);
     }
 
     void HandleShootingInput()
@@ -85,7 +123,6 @@ public class Paddle : MonoBehaviour
 
     void FireGuns()
     {
-        // spawn left and right bullets
         Vector3 leftPos = transform.position + new Vector3(-bulletOffsetX * transform.localScale.x, bulletSpawnY, 0f);
         Vector3 rightPos = transform.position + new Vector3(bulletOffsetX * transform.localScale.x, bulletSpawnY, 0f);
 
@@ -98,31 +135,30 @@ public class Paddle : MonoBehaviour
 
     // Power-up API:
 
+    // a new size power-up replaces the previous one (no stacking)
     public void ChangeSize(float multiplier, float duration)
     {
-        StopAllCoroutines();
-        StartCoroutine(DoChangeSize(multiplier, duration));
+        if (sizeRoutine != null) StopCoroutine(sizeRoutine);
+        sizeRoutine = StartCoroutine(DoChangeSize(multiplier, duration));
     }
 
-    System.Collections.IEnumerator DoChangeSize(float multiplier, float duration)
+    IEnumerator DoChangeSize(float multiplier, float duration)
     {
-        Vector3 original = transform.localScale;
-        transform.localScale = new Vector3(original.x * multiplier, original.y, original.z);
-        maxX = 7.15f - (transform.localScale.x - 1f) * 0.5f; // adjust boundaries based on new size
-        minX = -maxX;
+        transform.localScale = new Vector3(baseScale.x * multiplier, baseScale.y, baseScale.z);
+
         yield return new WaitForSeconds(duration);
-        transform.localScale = original;
-        // after size restore, ensure animator state is accurate
-        ApplyState();
+
+        transform.localScale = baseScale;
+        sizeRoutine = null;
     }
 
     public void EnableGuns(float duration)
     {
-        StopCoroutine(nameof(DoEnableGuns));
-        StartCoroutine(DoEnableGuns(duration));
+        if (gunRoutine != null) StopCoroutine(gunRoutine);
+        gunRoutine = StartCoroutine(DoEnableGuns(duration));
     }
 
-    System.Collections.IEnumerator DoEnableGuns(float duration)
+    IEnumerator DoEnableGuns(float duration)
     {
         gunsActive = true;
         ApplyState();
@@ -131,6 +167,7 @@ public class Paddle : MonoBehaviour
         yield return new WaitForSeconds(duration);
 
         gunsActive = false;
+        gunRoutine = null;
         ApplyState();
     }
 
@@ -152,9 +189,6 @@ public class Paddle : MonoBehaviour
         currentState = desired;
 
         if (animator != null)
-        {
-            // animator expects an int parameter named "PaddleState"
             animator.SetInteger("PaddleState", (int)currentState);
-        }
     }
 }
