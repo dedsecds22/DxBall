@@ -181,3 +181,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PowerUp
   type: 15
   lifeTime: 12
+  startingParticles: {fileID: 4437542651708391106, guid: b90a2bd5403f6f54eaae68fbdebc837f, type: 3}

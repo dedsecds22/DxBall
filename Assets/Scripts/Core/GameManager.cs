@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using System.Collections;
+using TMPro;
 
 public class GameManager : MonoBehaviour
 {
@@ -22,10 +23,18 @@ public class GameManager : MonoBehaviour
     public int RemainingBreakable => countedBricks.Count;
     public int maxLives = 5;
     public HealthDisplay healthDisplay;
+
+    [SerializeField] private TextMeshProUGUI scoreText; // Reference to the TextMeshProUGUI component for displaying the score
+
+    public int score = 0;
+    readonly int[] extraLifeScores = { 10000, 25000 };
+    int nextExtraLifeScore;
+
     void Awake()
     {
         Instance = this;
         healthDisplay.UpdateHearts(lives);
+        scoreText.text = ToDxText("Score " + score); // Initialize the score display
     }
 
     // --- brick bookkeeping ---
@@ -48,9 +57,10 @@ public class GameManager : MonoBehaviour
     }
 
     // brick was removed by gameplay (hit, explosion, penetration)
-    public void BrickRemoved(Brick brick)
+    public void BrickRemoved(Brick brick, int points)
     {
         countedBricks.Remove(brick);
+        AddScore(points);
         CheckWin();
     }
 
@@ -77,7 +87,10 @@ public class GameManager : MonoBehaviour
         if (levelCompleting) return;
 
         if (countedBricks.Count == 0)
+        {
+            AddScore(500);
             Win();
+        }
     }
 
     // --- level flow ---
@@ -140,6 +153,7 @@ public class GameManager : MonoBehaviour
 
         // reset the ball while nothing is visible
         AttachBallToPaddle();
+        ball.resetSpeed();
 
         // screen comes back
         if (fader != null)
@@ -182,5 +196,30 @@ public class GameManager : MonoBehaviour
             Debug.Log("GAME OVER");
         }
     }
-    
+    public void AddScore(int amount)
+    {
+        score += amount;
+
+        if (scoreText != null)
+            scoreText.text = ToDxText("Score " + score);
+
+        while (nextExtraLifeScore < extraLifeScores.Length &&
+               score >= extraLifeScores[nextExtraLifeScore])
+        {
+            nextExtraLifeScore++;
+            AddLife(1);
+        }
+    }
+
+    public static string ToDxText(string input)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (char c in input.ToUpper())
+        {
+            if (c == ' ') sb.Append("  ");
+            else sb.Append($"<sprite name=\"{c}\">");
+        }
+        return sb.ToString();
+    }
+
 }

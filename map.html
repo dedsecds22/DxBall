@@ -40,6 +40,7 @@
   .controls { display: flex; flex-direction: column; gap: 8px; width: 100%; }
   button { padding: 10px; cursor: pointer; font-weight: bold; border: none; border-radius: 4px; }
   .btn-export { background: #4CAF50; color: white; }
+  .btn-import { background: #FF9800; color: white; }
   .btn-random { background: #2196F3; color: white; }
   .btn-clear { background: #f44336; color: white; }
 
@@ -76,13 +77,14 @@
   <div class="controls">
     <button class="btn-random" onclick="randomizeGrid()">Random pálya</button>
     <button class="btn-export" onclick="exportLevel()">Export JSON</button>
+    <button class="btn-import" onclick="importLevel()">Import JSON</button>
     <button class="btn-clear" onclick="clearGrid()">Törlés</button>
   </div>
 </div>
 
 <script>
-const width = 18;
-const height = 14;
+const width = 20;
+const height = 17;
 const brickNames = [
   "None", "Red", "Green", "Blue", "Purple", "Orange", "Unbreakable", "Hidden", "Bomb", 
   "Gray", "Black", "BeforeUnbreakable", "DarkGray", "DarkBlue", "Barna", "DarkGreen", 
@@ -135,12 +137,10 @@ function createGrid() {
 }
 
 function paint(centerX, centerY) {
-  let offset = Math.floor(brushSize / 2);
   for(let i = 0; i < brushSize; i++) {
     for(let j = 0; j < brushSize; j++) {
       let ty = centerY + i;
       let tx = centerX + j;
-      // Csak akkor festünk, ha rácson belül van
       if(ty < height && tx < width) {
         updateCell(tx, ty, selectedTile);
       }
@@ -169,7 +169,6 @@ function clearGrid() {
 }
 
 function exportLevel() {
-  // Matrix kilapítása vektorrá (flat array)
   const flatGrid = gridData.flat();
   
   const exportObj = {
@@ -179,7 +178,6 @@ function exportLevel() {
   };
 
   const jsonString = JSON.stringify(exportObj, null, 2);
-  // Megjelenítés vágólapra másolható formában
   const textArea = document.createElement("textarea");
   textArea.value = jsonString;
   document.body.appendChild(textArea);
@@ -188,6 +186,41 @@ function exportLevel() {
   document.body.removeChild(textArea);
   
   alert("JSON vágólapra másolva!\n\n" + jsonString);
+}
+
+function importLevel() {
+  const jsonInput = prompt("Illeszd be a JSON kódot:");
+  if (!jsonInput) return;
+
+  try {
+    const parsed = JSON.parse(jsonInput);
+
+    if (!parsed.grid || !Array.isArray(parsed.grid)) {
+      alert("Hiba: A JSON nem tartalmaz érvényes 'grid' tömböt!");
+      return;
+    }
+
+    if (parsed.grid.length !== width * height) {
+      alert(`Hiba: A pálya mérete nem egyezik! Elvárt: ${width * height} elem, kapott: ${parsed.grid.length}.`);
+      return;
+    }
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const index = y * width + x;
+        const val = parsed.grid[index];
+        
+        if (typeof val === "number" && val >= 0 && val < brickNames.length) {
+          updateCell(x, y, val);
+        } else {
+          updateCell(x, y, 0);
+        }
+      }
+    }
+    alert("Pálya sikeresen betöltve!");
+  } catch (e) {
+    alert("Hibás JSON formátum! Ellenőrizd a másolt szöveget.");
+  }
 }
 
 initPanel();

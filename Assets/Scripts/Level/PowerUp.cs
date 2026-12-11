@@ -9,6 +9,8 @@ public class PowerUp : MonoBehaviour
     Rigidbody2D rb;
     Collider2D col;
 
+    [SerializeField] private ParticleSystem startingParticles;
+
     void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -19,6 +21,11 @@ public class PowerUp : MonoBehaviour
 
         rb.gravityScale = 1.2f;
         rb.linearVelocity = new Vector2(Random.Range(-1f, 1f), Random.Range(1f, 2f));
+        ParticleSystem ps = Instantiate(startingParticles, transform.position, Quaternion.identity);
+        ps.Play();
+
+        var main = ps.main;
+        Destroy(ps.gameObject, main.duration + main.startLifetime.constantMax);
         // ensure collider is trigger for pickup detection
         if (col != null) col.isTrigger = true;
         Destroy(gameObject, lifeTime);

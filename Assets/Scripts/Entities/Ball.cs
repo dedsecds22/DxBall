@@ -200,6 +200,12 @@ public class Ball : MonoBehaviour
         // check for horizontal stuck condition every physics step
         CheckHorizontalStuck(Time.fixedDeltaTime);
     }
+
+    public void resetSpeed()
+    {
+        currentSpeed = baseSpeed;
+    }
+
     void SpawnImpactParticles(Collision2D collision, Brick brick)
     {
         if (impactParticles == null) return;
@@ -260,7 +266,7 @@ public class Ball : MonoBehaviour
             if (brick.isUnbreakable || brick.isHidden)
                 SpawnImpactParticles(collision, brick);
 
-            brick.Hit();
+            brick.Hit(this);
 
             // after a brick collision bounce, slightly increase speed
             IncreaseSpeedAfterBounce();
@@ -319,11 +325,11 @@ public class Ball : MonoBehaviour
 
             if (penetrating)
             {
-                brick.Hit();
+                brick.Hit(this);
                 return;
             }
 
-            brick.Hit();
+            brick.Hit(this);
 
             // trigger-mode brick contact also considered a bounce for speed increase
             IncreaseSpeedAfterBounce();

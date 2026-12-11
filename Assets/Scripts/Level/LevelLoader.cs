@@ -5,7 +5,8 @@ public class LevelLoader : MonoBehaviour
     public float offsetX = -3.5f;
     public float offsetY = 2.5f;
     public static LevelLoader Instance;
-
+    [Min(0.01f)]
+    public float brickScale = 1f;
     public TextAsset[] levels;
 
     int currentLevel = 0;
@@ -94,6 +95,8 @@ public class LevelLoader : MonoBehaviour
             return;
         }
 
+        float scale = Mathf.Max(0.01f, brickScale);
+
         // Clear previously generated bricks
         for (int i = transform.childCount - 1; i >= 0; i--)
         {
@@ -107,8 +110,8 @@ public class LevelLoader : MonoBehaviour
             if (id == 0)
                 continue;
 
-            float x = i % level.width - 0.11f * (i % level.width);
-            float y = i / level.width - 0.6f * (i / level.width);
+            float x = (i % level.width) * 0.89f * scale;
+            float y = (i / level.width) * 0.4f * scale;
 
             Vector2 position =
                 new Vector2(x + offsetX, -y + offsetY);
@@ -128,6 +131,9 @@ public class LevelLoader : MonoBehaviour
                 Instantiate(prefab, position, Quaternion.identity);
 
             brick.transform.SetParent(transform);
+            brick.transform.localScale = Vector3.Scale(
+                brick.transform.localScale,
+                new Vector3(scale, scale, 1f));
         }
 
         Debug.Log("Level generated!");

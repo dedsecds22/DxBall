@@ -24,10 +24,12 @@ public class Brick : MonoBehaviour
 
     Collider2D brickCollider;
     bool originalIsTrigger;
+    bool specialScoring;
 
     void Awake()
     {
         health = maxHealth;
+        specialScoring = isHidden || maxHealth > 1;
         animator = GetComponent<Animator>();
         brickCollider = GetComponent<Collider2D>();
         if (brickCollider != null)
@@ -67,20 +69,42 @@ public class Brick : MonoBehaviour
         type = brickType;
     }
 
-    public void Hit()
+    int DirectDestructionPoints(Ball ball)
+    {
+        if (specialScoring)
+            return 40;
+
+        if (ball == null)
+            return 10;
+
+        float speedRange = ball.maxSpeed - ball.minSpeed;
+        float speedFactor = speedRange > 0f
+            ? Mathf.Clamp01((ball.currentSpeed - ball.minSpeed) / speedRange)
+            : 0f;
+
+        return Mathf.RoundToInt(Mathf.Lerp(10f, 20f, speedFactor));
+    }
+
+    public void Hit(Ball ball = null)
     {
         if (isRemoved)
             return;
 
         if (PowerUpManager.Instance != null && PowerUpManager.Instance.PenetrationActive)
         {
-            DestroyBrick();
+            if (specialScoring)
+                GameManager.Instance?.AddScore(10);
+
+            DestroyBrick(DirectDestructionPoints(ball));
             return;
         }
+
         if (isUnbreakable)
-        {
             return;
-        }
+
+        if (specialScoring)
+            GameManager.Instance?.AddScore(10);
+
         if (isHidden)
         {
             isHidden = false;
@@ -109,7 +133,8 @@ public class Brick : MonoBehaviour
             if (sprite != null) GetComponent<SpriteRenderer>().sprite = sprite;
             animator?.SetInteger("black", 2);
         }
-        if ((health == 1) && (type == BrickType.DarkGray))
+
+        if (health == 1 && type == BrickType.DarkGray)
         {
             type = BrickType.Black;
             var sprite = BrickRegistry.Instance.GetPrefab(type)?.GetComponent<SpriteRenderer>()?.sprite;
@@ -119,15 +144,17 @@ public class Brick : MonoBehaviour
 
         if (health <= 0)
         {
+            int points = DirectDestructionPoints(ball);
+
             if (type == BrickType.Bomb)
-                Explode(true); // animation + chain reaction
+                Explode(true, points);
             else
-                DestroyBrick();
+                DestroyBrick(points);
         }
     }
 
     // marks the brick as gone exactly once and notifies the GameManager
-    void MarkRemoved()
+    void MarkRemoved(int points)
     {
         isRemoved = true;
 
@@ -136,30 +163,30 @@ public class Brick : MonoBehaviour
         if (col != null) col.enabled = false;
 
         if (GameManager.Instance != null)
-            GameManager.Instance.BrickRemoved(this);
+            GameManager.Instance.BrickRemoved(this, points);
     }
 
-    void DestroyBrick()
+    void DestroyBrick(int points)
     {
         if (isRemoved) return;
 
-        MarkRemoved();
+        MarkRemoved(points);
         PowerUpManager.Instance?.TrySpawnPowerUp(transform.position);
         Destroy(gameObject);
     }
 
     // Force-destroy (used by bombs / explosions)
-    public void Explode(bool includeUnbreakable = false)
+    public void Explode(bool includeUnbreakable = false, int points = 7)
     {
         if (isRemoved) return;
         if (!includeUnbreakable && isUnbreakable) return;
 
         isUnbreakable = false;
-        MarkRemoved();
+        MarkRemoved(points);
 
         // bomb chain reaction; safe because of the isRemoved guard
         if (type == BrickType.Bomb)
-            PowerUpManager.Instance.ExplodeArea(transform.position, 0.67f, true);
+            PowerUpManager.Instance?.ExplodeArea(transform.position, 0.5f, true);
 
         if (animator != null)
         {

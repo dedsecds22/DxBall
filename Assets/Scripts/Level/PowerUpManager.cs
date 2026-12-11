@@ -129,6 +129,7 @@ public class PowerUpManager : MonoBehaviour
     // Activation dispatcher
     public void Activate(PowerUpType type)
     {
+        GameManager.Instance.AddScore(100);
         switch (type)
         {
             case PowerUpType.ExpandPaddle:
